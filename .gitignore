@@ -1,0 +1,11 @@
+.env
+outputs/
+.playwright-mcp/
+frontend/node_modules/
+frontend/dist/
+tts-playground.exe
+*.exe
+*.log
+.env.*
+!.env.example
+*.tsbuildinfo
