@@ -607,3 +607,32 @@ func TestFirstAudioIgnoresHeadersAndWAVHeader(t *testing.T) {
 		t.Errorf("first audio reported after %d ms, but sound only started after 300 ms", res.TTFBMs)
 	}
 }
+
+func TestFirstLineIsJudgedWithoutTheNetwork(t *testing.T) {
+	t.Parallel()
+	o := testOptions()
+	o.MinCallS, o.MaxCallS, o.HoldS = 1, 1, 1
+	// Slow lines, so every line is traced (only lines that were not ok are, outside a one-call check).
+	p, err := newSimPhase("chatterbox", "sessions", ProviderConfig{URL: serve(t, &fakeTTS{firstDelay: 600 * ms, chunks: []int{400}})},
+		[]string{"Hi, this is Aria."}, []string{"Line one.", "Line two."}, []int{1}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.run(context.Background())
+	firsts := 0
+	for _, tr := range p.steps[0].trace {
+		if tr.Line != 1 {
+			continue
+		}
+		firsts++
+		if tr.PingMs == nil || tr.NoNetMs == nil || tr.WaitMs == nil {
+			t.Fatalf("line 1 has no network measurement: %+v", tr)
+		}
+		if want := *tr.WaitMs - int64(*tr.PingMs+0.5); *tr.NoNetMs < want-1 || *tr.NoNetMs > want+1 || *tr.NoNetMs < 0 {
+			t.Errorf("line 1: withoutNetworkMs %d, want waitMs %d - pingMs %.1f", *tr.NoNetMs, *tr.WaitMs, *tr.PingMs)
+		}
+	}
+	if firsts == 0 {
+		t.Fatal("no first line was traced")
+	}
+}

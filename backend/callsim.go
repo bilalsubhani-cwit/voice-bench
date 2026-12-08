@@ -535,6 +535,11 @@ func (p *SimPhase) converse(ctx context.Context, conn *simConn, next func(int) (
 		web = p.newLiveCall(ctx, conn.voice)
 		defer web.end()
 	}
+	if conn.pingUs.Load() == 0 {
+		// Every later line has a ping from the caller's turn before it. Without this one the first line would be judged
+		// with the network to this PC still in it (its pingMs was empty and withoutNetworkMs equal to waitMs).
+		conn.ping(ctx)
+	}
 	for n := 0; ; n++ {
 		text, more := next(n)
 		if !more {
